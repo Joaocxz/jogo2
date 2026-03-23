@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VOID HUNTER - Levels</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --fg: #e8e8f0;
+      --muted: #5a5a70;
+      --accent: #00f0d4;
+      --secondary: #ff3366;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Rajdhani', sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 1200px;
+      max-height: 800px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 4px;
+    }
+
+    #ui-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #score-display {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(1rem, 2.5vw, 1.4rem);
+      font-weight: 700;
+      color: var(--accent);
+      text-shadow: 0 0 20px var(--accent);
+    }
+
+    #level-display {
+      position: absolute;
+      top: 50px;
+      left: 20px;
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(0.8rem, 2vw, 1.1rem);
+      color: var(--muted);
+      letter-spacing: 2px;
+    }
+
+    #wave-display {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(1rem, 2.5vw, 1.4rem);
+      color: var(--secondary);
+      text-shadow: 0 0 15px var(--secondary);
+    }
+
+    #health-bar-container {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(300px, 60vw);
+    }
+    
+    .bar-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    #health-bar, #boss-bar {
+      width: 100%;
+      height: 8px;
+      background: rgba(18, 18, 26, 0.8);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 240, 212, 0.2);
+      margin-bottom: 8px;
+    }
+
+    #health-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--secondary), var(--accent));
+      transition: width 0.3s ease;
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    #boss-bar {
+      display: none;
+      border-color: rgba(255, 51, 102, 0.5);
+    }
+    
+    #boss-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ff0055, #ffaa00);
+      box-shadow: 0 0 10px #ff3366;
+    }
+
+    /* Screens */
+    .screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 10, 15, 0.95);
+      pointer-events: auto;
+      z-index: 20;
+      opacity: 1;
+      transition: opacity 0.5s ease;
+    }
+
+    .hidden { display: none !important; }
+
+    .screen-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(2rem, 7vw, 4rem);
+      font-weight: 900;
+      color: var(--fg);
+      text-transform: uppercase;
+      letter-spacing: 6px;
+      margin-bottom: 10px;
+      text-shadow: 0 0 40px var(--accent);
+    }
+
+    .screen-subtitle {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: clamp(1rem, 3vw, 1.4rem);
+      color: var(--muted);
+      margin-bottom: 40px;
+      letter-spacing: 3px;
+    }
+
+    .start-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.2rem;
+      padding: 16px 40px;
+      background: transparent;
+      border: 2px solid var(--accent);
+      color: var(--accent);
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      transition: all 0.3s ease;
+    }
+
+    .start-btn:hover {
+      background: var(--accent);
+      color: var(--bg);
+      box-shadow: 0 0 30px var(--accent);
+    }
+
+    .final-score {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.8rem;
+      color: var(--accent);
+      margin: 20px 0;
+    }
+
+    /* Level Up Notification */
+    #level-up-notification {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: 'Orbitron', monospace;
+      font-size: 3rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 40px var(--accent), 0 0 80px var(--secondary);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 15;
+      text-align: center;
+      transition: opacity 0.3s;
+    }
+
+    .controls-info {
+      margin-top: 20px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 0.9rem;
+    }
+    .controls-info span { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+    
+    <div id="ui-overlay">
+      <div id="score-display">SCORE: 0</div>
+      <div id="level-display">LEVEL 1</div>
+      <div id="wave-display">WAVE 1</div>
+      
+      <div id="health-bar-container">
+        <div id="boss-bar">
+          <div id="boss-fill"></div>
+        </div>
+        <div id="health-bar">
+          <div id="health-fill"></div>
+        </div>
+      </div>
+      
+      <div id="level-up-notification"></div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="screen">
+      <h1 class="screen-title">VOID HUNTER</h1>
+      <p class="screen-subtitle">Níveis e Desafios</p>
+      <button class="start-btn" id="start-btn">Iniciar Jogo</button>
+      <div class="controls-info">
+        <span>WASD</span> Mover | <span>Mouse</span> Mirar | <span>Clique</span> Atirar<br>
+        Sobreviva às ondas e derrote os chefes!
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="screen hidden">
+      <h1 class="screen-title">GAME OVER</h1>
+      <div class="final-score" id="final-score">0</div>
+      <button class="start-btn" id="restart-btn">Tentar Novamente</button>
+    </div>
+  </div>
+
+  <script>
+    // --- CONFIGURAÇÃO ---
+    const CONFIG = {
+      playerSpeed: 5,
+      bulletSpeed: 14,
+      enemyBaseSpeed: 2,
+      maxHealth: 100,
+      wavesPerLevel: 5, // Chefes aparecem a cada 5 ondas
+    };
+
+    const COLORS = {
+      bg: '#0a0a0f',
+      accent: '#00f0d4',
+      secondary: '#ff3366',
+      white: '#e8e8f0',
+      levelColors: ['#00f0d4', '#33ff00', '#ffaa00', '#ff00aa', '#aa00ff'] // Cores por nível
+    };
+
+    // --- SETUP ---
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    
+    function resizeCanvas() {
+      const container = document.getElementById('game-container');
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // --- ESTADO DO JOGO ---
+    let gameRunning = false;
+    let score = 0;
+    let level = 1;
+    let wave = 1;
+    let health = CONFIG.maxHealth;
+    let lastSpawn = 0;
+    let spawnTimer = 0;
+    let enemiesInWave = 0;
+    let killedInWave = 0;
+    
+    // Entidades
+    let player = { x: 0, y: 0, radius: 15, angle: 0 };
+    const keys = {};
+    let mouse = { x: 0, y: 0 };
+    let bullets = [];
+    let enemies = [];
+    let particles = [];
+    let stars = [];
+    let boss = null;
+    let enemyBullets = [];
+
+    // --- INICIALIZAÇÃO ---
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < 100; i++) {
+        stars.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          size: Math.random() * 1.5,
+          speed: Math.random() * 0.5 + 0.2,
+          brightness: Math.random()
+        });
+      }
+    }
+
+    // --- PARTÍCULAS ---
+    function createParticles(x, y, color, count, speed = 4) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed * Math.random(),
+          vy: Math.sin(angle) * speed * Math.random(),
+          life: 1,
+          decay: 0.03 + Math.random() * 0.02,
+          color,
+          size: 2 + Math.random() * 2
+        });
+      }
+    }
+
+    // --- NÍVEIS E SPAWN ---
+    function getLevelColor() {
+      return COLORS.levelColors[(level - 1) % COLORS.levelColors.length];
+    }
+
+    function spawnEnemy() {
+      if (boss) return; // Não spawnar minions se o boss estiver vivo
+
+      const side = Math.floor(Math.random() * 4);
+      let x, y;
+      if (side === 0) { x = Math.random() * canvas.width; y = -30; }
+      else if (side === 1) { x = canvas.width + 30; y = Math.random() * canvas.height; }
+      else if (side === 2) { x = Math.random() * canvas.width; y = canvas.height + 30; }
+      else { x = -30; y = Math.random() * canvas.height; }
+
+      // Tipos de inimigos baseados no nível
+      let type = 'drifter';
+      const rand = Math.random();
+      if (level >= 2 && rand > 0.7) type = 'chaser';
+      if (level >= 3 && rand > 0.9) type = 'shooter'; // Atira no jogador
+
+      const speedMod = 1 + (level * 0.1);
+      
+      enemies.push({
+        x, y,
+        radius: type === 'chaser' ? 10 : 16,
+        speed: (type === 'chaser' ? 3.5 : 2) * speedMod,
+        type,
+        health: type === 'chaser' ? 1 : (type === 'shooter' ? 2 : 2),
+        angle: 0,
+        shootTimer: 0
+      });
+    }
+
+    function spawnBoss() {
+      showNotification("BOSS INCOMING!", '#ff3366');
+      boss = {
+        x: canvas.width / 2,
+        y: -100,
+        radius: 50,
+        speed: 1.5,
+        health: 50 + (level * 10), // Vida escala com nível
+        maxHealth: 50 + (level * 10),
+        angle: 0,
+        phase: 0,
+        shootTimer: 0,
+        pattern: 0
+      };
+    }
+
+    // --- TIRO ---
+    function shoot() {
+      const angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+      bullets.push({
+        x: player.x + Math.cos(angle) * 20,
+        y: player.y + Math.sin(angle) * 20,
+        vx: Math.cos(angle) * CONFIG.bulletSpeed,
+        vy: Math.sin(angle) * CONFIG.bulletSpeed,
+        life: 1
+      });
+    }
+
+    function enemyShoot(enemy) {
+      const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+      enemyBullets.push({
+        x: enemy.x, y: enemy.y,
+        vx: Math.cos(angle) * 5,
+        vy: Math.sin(angle) * 5,
+        life: 1
+      });
+    }
+
+    function bossShoot() {
+      if (!boss) return;
+      const count = 3 + level; // Mais tiros em níveis maiores
+      const baseAngle = Math.atan2(player.y - boss.y, player.x - boss.x);
+      
+      // Padrão de tiro em leque
+      for (let i = -Math.floor(count/2); i <= Math.floor(count/2); i++) {
+        const spread = i * 0.2;
+        enemyBullets.push({
+          x: boss.x, y: boss.y,
+          vx: Math.cos(baseAngle + spread) * 6,
+          vy: Math.sin(baseAngle + spread) * 6,
+          life: 1
+        });
+      }
+    }
+
+    // --- LÓGICA DE ONDAS E NÍVEIS ---
+    function checkWaveProgress() {
+      // Condição para spawnar Boss: A cada X ondas
+      if (wave % CONFIG.wavesPerLevel === 0 && enemies.length === 0 && !boss) {
+        spawnBoss();
+        return;
+      }
+
+      // Próxima onda
+      if (!boss && killedInWave >= enemiesInWave && enemies.length === 0) {
+        wave++;
+        killedInWave = 0;
+        enemiesInWave = 5 + (wave * 2); // Mais inimigos por onda
+        
+        // Subir de nível a cada 5 ondas (logo após matar o boss)
+        if ((wave - 1) % CONFIG.wavesPerLevel === 0 && wave > 1) {
+          levelUp();
+        } else {
+          showNotification(`WAVE ${wave}`, getLevelColor());
+        }
+      }
+    }
+
+    function levelUp() {
+      level++;
+      showNotification(`LEVEL ${level}`, COLORS.secondary);
+      // Bônus de vida ao passar de nível
+      health = Math.min(CONFIG.maxHealth, health + 25);
+    }
+
+    function showNotification(text, color) {
+      const el = document.getElementById('level-up-notification');
+      el.textContent = text;
+      el.style.color = color;
+      el.style.opacity = 1;
+      setTimeout(() => { el.style.opacity = 0; }, 1500);
+    }
+
+    // --- UPDATE ---
+    function update(timestamp) {
+      if (!gameRunning) return;
+
+      // Movimento do Jogador
+      let dx = 0, dy = 0;
+      if (keys['w'] || keys['arrowup']) dy -= 1;
+      if (keys['s'] || keys['arrowdown']) dy += 1;
+      if (keys['a'] || keys['arrowleft']) dx -= 1;
+      if (keys['d'] || keys['arrowright']) dx += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.sqrt(dx * dx + dy * dy);
+        player.x += (dx / len) * CONFIG.playerSpeed;
+        player.y += (dy / len) * CONFIG.playerSpeed;
+      }
+      
+      // Limites
+      player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+      player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+      // Estrelas
+      stars.forEach(s => {
+        s.y += s.speed;
+        if (s.y > canvas.height) { s.y = 0; s.x = Math.random() * canvas.width; }
+      });
+
+      // Spawn de Inimigos
+      if (!boss) {
+        const spawnRate = Math.max(800, 2000 - (wave * 100) - (level * 50));
+        if (timestamp - lastSpawn > spawnRate && killedInWave < enemiesInWave) {
+          spawnEnemy();
+          lastSpawn = timestamp;
+        }
+      }
+
+      // Update Boss
+      if (boss) {
+        // Movimento simples do boss (vai pro centro, depois persegue)
+        if (boss.y < 150) boss.y += boss.speed;
+        else {
+          // Comportamento agressivo
+          const angle = Math.atan2(player.y - boss.y, player.x - boss.x);
+          boss.x += Math.cos(angle) * boss.speed * 0.5;
+          boss.y += Math.sin(angle) * boss.speed * 0.2;
+          boss.angle += 0.02;
+        }
+
+        // Tiro do Boss
+        boss.shootTimer++;
+        if (boss.shootTimer > 60 - (level * 2)) { // Fica mais rápido
+          bossShoot();
+          boss.shootTimer = 0;
+        }
+
+        // Colisão Tiro-Jogador vs Boss
+        bullets = bullets.filter(b => {
+          const dist = Math.hypot(b.x - boss.x, b.y - boss.y);
+          if (dist < boss.radius + 5) {
+            boss.health -= 1;
+            createParticles(b.x, b.y, '#ffaa00', 2, 2);
+            if (boss.health <= 0) {
+              createParticles(boss.x, boss.y, '#ff3366', 50, 8);
+              score += 1000 * level;
+              boss = null;
+              wave++; // Avança onda ao matar boss
+              checkWaveProgress(); // Verifica mudança de nível
+            }
+            return false;
+          }
+          return true;
+        });
+
+        // Colisão Jogador vs Boss
+        if (boss && Math.hypot(player.x - boss.x, player.y - boss.y) < player.radius + boss.radius) {
+          health -= 1; // Dano contínuo
+          if (health <= 0) gameOver();
+        }
+      }
+
+      // Update Inimigos
+      enemies.forEach(e => {
+        const angle = Math.atan2(player.y - e.y, player.x - e.x);
+        e.x += Math.cos(angle) * e.speed;
+        e.y += Math.sin(angle) * e.speed;
+        e.angle = angle;
+
+        // Inimigos atiradores
+        if (e.type === 'shooter') {
+          e.shootTimer++;
+          if (e.shootTimer > 120) { enemyShoot(e); e.shootTimer = 0; }
+        }
+
+        // Colisão Jogador
+        const dist = Math.hypot(player.x - e.x, player.y - e.y);
+        if (dist < player.radius + e.radius) {
+          health -= 15;
+          createParticles(player.x, player.y, '#ff3366', 10);
+          e.health = 0;
+          if (health <= 0) gameOver();
+        }
+      });
+      enemies = enemies.filter(e => e.health > 0);
+
+      // Update Balas Inimigas
+      enemyBullets = enemyBullets.filter(b => {
+        b.x += b.vx; b.y += b.vy; b.life -= 0.01;
+        // Colisão com Jogador
+        if (Math.hypot(player.x - b.x, player.y - b.y) < player.radius + 5) {
+          health -= 10;
+          createParticles(player.x, player.y, '#ff3366', 5);
+          if (health <= 0) gameOver();
+          return false;
+        }
+        return b.life > 0 && b.x > 0 && b.x < canvas.width && b.y > 0 && b.y < canvas.height;
+      });
+
+      // Update Balas Jogador
+      bullets = bullets.filter(b => {
+        b.x += b.vx; b.y += b.vy; b.life -= 0.01;
+        // Colisão com Inimigos
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius + 5) {
+            e.health--; 
+            createParticles(b.x, b.y, getLevelColor(), 3);
+            if (e.health <= 0) {
+              createParticles(e.x, e.y, '#ff3366', 15);
+              enemies.splice(i, 1);
+              score += 100;
+              killedInWave++;
+            }
+            return false;
+          }
+        }
+        return b.life > 0 && b.x > 0 && b.x < canvas.width && b.y > 0 && b.y < canvas.height;
+      });
+
+      // Partículas
+      particles = particles.filter(p => {
+        p.x += p.vx; p.y += p.vy;
+        p.vx *= 0.98; p.vy *= 0.98;
+        p.life -= p.decay;
+        return p.life > 0;
+      });
+
+      checkWaveProgress();
+      updateUI();
+    }
+
+    // --- RENDERIZAÇÃO ---
+    function draw() {
+      // Fundo dinâmico baseado no nível
+      const levelColor = getLevelColor();
+      ctx.fillStyle = COLORS.bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Grid colorida
+      ctx.strokeStyle = `rgba(${hexToRgb(levelColor)}, 0.05)`;
+      ctx.lineWidth = 1;
+      const gridSize = 50;
+      for (let x = 0; x < canvas.width; x += gridSize) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+      for (let y = 0; y < canvas.height; y += gridSize) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+
+      // Estrelas
+      stars.forEach(s => {
+        ctx.fillStyle = `rgba(255, 255, 255, ${s.brightness * 0.5})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Partículas
+      particles.forEach(p => {
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Balas Inimigas
+      enemyBullets.forEach(b => {
+        ctx.fillStyle = '#ff0055';
+        ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Balas Jogador
+      bullets.forEach(b => {
+        ctx.fillStyle = levelColor;
+        ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 10; ctx.shadowColor = levelColor;
+        ctx.fill(); ctx.shadowBlur = 0;
+      });
+
+      // Inimigos
+      enemies.forEach(e => {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(e.angle);
+        
+        if (e.type === 'chaser') {
+          ctx.fillStyle = '#ff0055';
+          ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -8); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill();
+        } else if (e.type === 'shooter') {
+          ctx.fillStyle = '#ffaa00';
+          ctx.fillRect(-8, -8, 16, 16);
+        } else {
+          ctx.fillStyle = '#8844ff';
+          ctx.beginPath(); 
+          for (let i = 0; i < 6; i++) { ctx.lineTo(14 * Math.cos(i * Math.PI/3), 14 * Math.sin(i * Math.PI/3)); }
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      // BOSS
+      if (boss) {
+        ctx.save();
+        ctx.translate(boss.x, boss.y);
+        ctx.rotate(boss.angle);
+        
+        // Corpo
+        ctx.fillStyle = '#ff3366';
+        ctx.beginPath(); ctx.arc(0, 0, boss.radius, 0, Math.PI * 2); ctx.fill();
+        
+        // Detalhes
+        ctx.fillStyle = '#000';
+        ctx.beginPath(); ctx.arc(0, 0, boss.radius * 0.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff3366';
+        ctx.beginPath(); ctx.arc(0, 0, boss.radius * 0.3, 0, Math.PI * 2); ctx.fill();
+
+        ctx.restore();
+        
+        // Glow
+        ctx.shadowBlur = 30; ctx.shadowColor = '#ff3366';
+        ctx.beginPath(); ctx.arc(boss.x, boss.y, boss.radius, 0, Math.PI * 2); 
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      // Jogador
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.angle);
+      
+      ctx.fillStyle = levelColor;
+      ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-12, -10); ctx.lineTo(-5, 0); ctx.lineTo(-12, 10); ctx.closePath(); ctx.fill();
+      
+      // Engine glow
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(-8, 0, 3, 0, Math.PI * 2); ctx.fill();
+      
+      ctx.restore();
+    }
+
+    function updateUI() {
+      document.getElementById('score-display').textContent = `SCORE: ${score}`;
+      document.getElementById('level-display').textContent = `LEVEL ${level}`;
+      document.getElementById('wave-display').textContent = `WAVE ${wave}`;
+      document.getElementById('health-fill').style.width = `${(health / CONFIG.maxHealth) * 100}%`;
+
+      const bossBar = document.getElementById('boss-bar');
+      if (boss) {
+        bossBar.style.display = 'block';
+        document.getElementById('boss-fill').style.width = `${(boss.health / boss.maxHealth) * 100}%`;
+      } else {
+        bossBar.style.display = 'none';
+      }
+    }
+
+    function hexToRgb(hex) {
+      return hex.replace('#', '').match(/.{2}/g).map(x => parseInt(x, 16)).join(',');
+    }
+
+    // --- LOOP PRINCIPAL ---
+    function gameLoop(timestamp) {
+      update(timestamp);
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function gameOver() {
+      gameRunning = false;
+      document.getElementById('game-over-screen').classList.remove('hidden');
+      document.getElementById('final-score').textContent = `Score: ${score} | Level: ${level}`;
+    }
+
+    function startGame() {
+      gameRunning = true;
+      score = 0; level = 1; wave = 1; health = CONFIG.maxHealth;
+      enemiesInWave = 5; killedInWave = 0;
+      bullets = []; enemies = []; particles = []; enemyBullets = []; boss = null;
+      
+      player.x = canvas.width / 2; player.y = canvas.height / 2;
+      
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('game-over-screen').classList.add('hidden');
+      
+      initStars();
+    }
+
+    // --- EVENTOS ---
+    window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+    
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+    });
+    
+    canvas.addEventListener('click', () => { if (gameRunning) shoot(); });
+    
+    // Touch support
+    canvas.addEventListener('touchstart', e => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const t = e.touches[0];
+      mouse.x = (t.clientX - rect.left) * (canvas.width / rect.width);
+      mouse.y = (t.clientY - rect.top) * (canvas.height / rect.height);
+      if (gameRunning) shoot();
+    });
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const t = e.touches[0];
+      mouse.x = (t.clientX - rect.left) * (canvas.width / rect.width);
+      mouse.y = (t.clientY - rect.top) * (canvas.height / rect.height);
+    });
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+
+    // Init
+    initStars();
+    player.x = canvas.width / 2; player.y = canvas.height / 2;
+    gameLoop(0);
+  </script>
+</body>
+</html>
